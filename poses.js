@@ -88,6 +88,13 @@ const POSES = {
     arrows: [[26, 42, 26, 18]],
   },
 
+  /* ----- Wall-sit finisher ----- */
+  "Wall sit": {
+    head: [38, 30],
+    body: [[38, 36, 38, 58], [38, 58, 60, 58, 60, 81], [38, 40, 50, 50, 58, 55]],
+    wall: 32,
+  },
+
   /* ----- B: long band alternatives ----- */
   "Single-arm row": {
     head: [36, 36],

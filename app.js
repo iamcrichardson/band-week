@@ -15,6 +15,7 @@
      timing:    { ready, work, rest, switch, rounds } to override the defaults below
      workLabel: what the timer says during each move (default "Go")
      doneLine:  the line under "[Routine]: sorted." at the end
+     finisher:  true — offer the optional wall-sit finisher (see FINISHER below)
    ===================================================================== */
 const ROUTINES = [
   {
@@ -22,6 +23,7 @@ const ROUTINES = [
     title: "Legs + glutes",
     short: "Legs",
     equipment: "Fabric loop band, medium",
+    finisher: true,
     moves: [
       { name: "Banded squat", cue: "Band above knees. Sit back like there's a chair, push knees out against the band.", q: "banded squat mini loop band form" },
       { name: "Glute bridge", cue: "On your back, band above knees. Squeeze your bum to lift hips, pause at the top.", q: "banded glute bridge form" },
@@ -35,6 +37,7 @@ const ROUTINES = [
     title: "Arms, shoulders + back",
     short: "Arms",
     equipment: "Loop band (light, around wrists) or long band (under your feet)",
+    finisher: true,
     note: "Long band too hard or too easy? Stand with feet wider for more tension, closer for less.",
     moves: [
       {
@@ -64,6 +67,7 @@ const ROUTINES = [
     title: "Core",
     short: "Core",
     equipment: "Band only for the last move",
+    finisher: true,
     moves: [
       { name: "Dead bug", cue: "On your back, arms up, knees over hips. Lower opposite arm and leg slowly, keep lower back on the floor.", q: "dead bug exercise beginner form" },
       { name: "Bird dog", cue: "On hands and knees. Reach opposite arm and leg out long, pause, come back. Alternate.", q: "bird dog exercise form" },
@@ -97,6 +101,20 @@ const WORK_SECS = 35;
 const REST_SECS = 15;
 const SWITCH_SECS = 10;   // the pause to swap sides on a two-sided move
 const ROUNDS = 2;
+
+/* Optional wall-sit finisher (for blood pressure), added after the band moves
+   on routines marked finisher: true. Switched on or off on the home screen. */
+const FINISHER = {
+  move: {
+    name: "Wall sit",
+    cue: "Back flat on the wall, feet about a foot out. Slide down until the last 30 seconds feel hard. Hold still and keep breathing.",
+    q: "wall sit exercise form",
+  },
+  holds: 4,     // how many holds
+  hold: 120,    // seconds per hold
+  rest: 90,     // seconds between holds
+  ready: 30,    // seconds to get to the wall after the last band move
+};
 
 /* ===================================================================== */
 
@@ -175,6 +193,9 @@ function selectTab(i) {
     fillMove(li, resolveMove(r, m));
     list.appendChild(li);
   });
+
+  $("finisher").hidden = !r.finisher;
+  $("finisher-toggle").checked = finisherOn;
   updateLength();
 }
 
@@ -182,14 +203,15 @@ function selectTab(i) {
 function updateLength() {
   const r = ROUTINES[selected];
   const timing = timingFor(r);
-  const moves = r.moves.map((m) => resolveMove(r, m));
-  const secs = buildPlan(moves, timing).reduce((t, s) => t + s.secs, 0);
+  const moves = movesFor(r);
+  const secs = buildPlan(moves, timing, withFinisher(r)).reduce((t, s) => t + s.secs, 0);
   const mins = Math.round(secs / 60);
   const twoSided = moves.filter((m) => m.sides).length;
   $("panel-meta").textContent = [
     `About ${mins} min`,
     timing.rounds > 1 ? `${timing.rounds} rounds` : "",
     twoSided ? "both sides timed for you" : "",
+    withFinisher(r) ? "+ wall sits" : "",
   ].filter(Boolean).join(" · ");
   $("start").textContent = `Start · ${mins} min`;
   $("start").setAttribute("aria-label", `Start ${r.title}, about ${mins} minutes`);
@@ -224,6 +246,19 @@ const choiceKey = (routine, move) => routine.id + ":" + move.name;
 
 function resolveMove(routine, move) {
   return move.alt && choices[choiceKey(routine, move)] === "alt" ? move.alt : move;
+}
+
+/* ---------- Wall-sit finisher (a saved preference, not tracking) ---------- */
+
+const FINISHER_KEY = "bandweek.wallSits";
+let finisherOn = recall(FINISHER_KEY) !== "off";
+
+const withFinisher = (routine) => !!routine.finisher && finisherOn;
+
+// The chosen version of each move, plus the wall sit at the end if it's on
+function movesFor(routine) {
+  const moves = routine.moves.map((m) => resolveMove(routine, m));
+  return withFinisher(routine) ? [...moves, FINISHER.move] : moves;
 }
 
 function buildToggle(routine, move, index, li) {
@@ -397,11 +432,13 @@ const timingFor = (routine) =>
   ({ ready: READY_SECS, work: WORK_SECS, rest: REST_SECS, switch: SWITCH_SECS, rounds: ROUNDS, ...routine.timing });
 
 // The whole workout as a flat list of intervals
-function buildPlan(moves, timing) {
+function buildPlan(moves, timing, finisher = false) {
+  // With the finisher on, the wall sit is the last move and runs on its own
+  const bandMoves = finisher ? moves.slice(0, -1) : moves;
   // Every piece of work in order; two-sided moves become two pieces
   const works = [];
   for (let round = 1; round <= timing.rounds; round++) {
-    moves.forEach((m, i) => {
+    bandMoves.forEach((m, i) => {
       if (m.sides) works.push({ move: i, round, side: 1 }, { move: i, round, side: 2 });
       else works.push({ move: i, round });
     });
@@ -415,6 +452,16 @@ function buildPlan(moves, timing) {
     const switching = next.side === 2;
     plan.push({ type: "rest", secs: switching ? timing.switch : timing.rest, ...next, switching });
   });
+  if (finisher) {
+    const move = moves.length - 1, round = timing.rounds + 1;
+    plan.push({ type: "rest", secs: FINISHER.ready, move, round, finisher: true, hold: 1 });
+    for (let hold = 1; hold <= FINISHER.holds; hold++) {
+      plan.push({ type: "work", secs: FINISHER.hold, move, round, finisher: true, hold });
+      if (hold < FINISHER.holds) {
+        plan.push({ type: "rest", secs: FINISHER.rest, move, round, finisher: true, hold: hold + 1 });
+      }
+    }
+  }
   return plan;
 }
 
@@ -447,10 +494,10 @@ function startWorkout() {
   lockScreen();
   run.routine = ROUTINES[selected];
   // Use whichever version (loop / long band) is picked for each move
-  run.moves = run.routine.moves.map((m) => resolveMove(run.routine, m));
+  run.moves = movesFor(run.routine);
   const timing = timingFor(run.routine);
   run.rounds = timing.rounds;
-  run.plan = buildPlan(run.moves, timing);
+  run.plan = buildPlan(run.moves, timing, withFinisher(run.routine));
   run.secsAfter = run.plan.map((_, i) => run.plan.slice(i + 1).reduce((t, s) => t + s.secs, 0));
   run.totalSecs = run.secsAfter[0] + run.plan[0].secs;
   run.paused = false;
@@ -500,10 +547,13 @@ function renderStep(step) {
   timer.classList.toggle("is-rest", step.type === "rest");
 
   $("phase").textContent = run.paused ? "Paused" : phaseLabel(step);
-  const position = `move ${step.move + 1} of ${moves.length}`;
-  $("position").textContent = run.rounds > 1
-    ? `Round ${step.round} of ${run.rounds} · ${position}`
-    : position[0].toUpperCase() + position.slice(1);
+  const bandCount = withFinisher(run.routine) ? moves.length - 1 : moves.length;
+  const position = `move ${step.move + 1} of ${bandCount}`;
+  $("position").textContent = step.finisher
+    ? `Wall sits · hold ${step.hold} of ${FINISHER.holds}`
+    : run.rounds > 1
+      ? `Round ${step.round} of ${run.rounds} · ${position}`
+      : position[0].toUpperCase() + position.slice(1);
   $("t-name").textContent = move.name;
   // Small label under the name: which band, and/or which side
   const chip = [move.band, SIDE_LABELS[step.side]].filter(Boolean).join(" · ");
@@ -516,7 +566,7 @@ function renderStep(step) {
 
   // "Up next" only during work, and not on the very last move
   const next = run.plan.slice(run.index + 1).find((s) => s.type === "work");
-  const showNext = step.type === "work" && next;
+  const showNext = step.type === "work" && next && !step.finisher;
   $("t-then").textContent = !showNext ? ""
     : moves[next.move].name + (next.side ? " · " + SIDE_LABELS[next.side].toLowerCase() : "");
   $("next-card").hidden = !showNext;
@@ -566,6 +616,18 @@ function tick() {
 function playCue(step) {
   const move = run.moves[step.move];
   const side = step.side ? ", " + SIDE_LABELS[step.side].toLowerCase() : "";
+  if (step.finisher) {
+    if (step.type === "work") {
+      sounds.go();
+      say(`Go. Wall sit, hold ${step.hold} of ${FINISHER.holds}.`);
+    } else {
+      sounds.rest();
+      say(step.hold === 1
+        ? `Rest. Wall sits next. ${FINISHER.holds} holds of ${FINISHER.hold / 60} minutes.`
+        : `Rest. Hold ${step.hold} of ${FINISHER.holds} next.`);
+    }
+    return;
+  }
   if (step.type === "work") {
     sounds.go();
     say(`Go. ${move.name}${side}.`);
@@ -753,6 +815,16 @@ const savedIndex = ROUTINES.findIndex((r) => r.id === savedId);
 selectTab(savedIndex >= 0 ? savedIndex : 0);
 
 $("start").addEventListener("click", startWorkout);
+$("finisher-toggle").addEventListener("change", (e) => {
+  finisherOn = e.target.checked;
+  store(FINISHER_KEY, finisherOn ? "on" : "off");
+  updateLength();
+});
+showPicture($("finisher-pic"), FINISHER.move);
+$("finisher-cue").textContent = FINISHER.move.cue;
+$("finisher-demo").href = demoUrl(FINISHER.move.q);
+$("finisher-sub").textContent =
+  `${FINISHER.holds} holds of ${FINISHER.hold / 60} min, ${FINISHER.rest}s rest between. Adds about ${Math.round((FINISHER.ready + FINISHER.holds * FINISHER.hold + (FINISHER.holds - 1) * FINISHER.rest) / 60)} min.`;
 $("pause").addEventListener("click", togglePause);
 $("skip").addEventListener("click", skip);
 $("back").addEventListener("click", back);
