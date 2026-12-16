@@ -211,6 +211,17 @@ a { color: var(--accent); }
   margin: 0 0 0.4rem 0.75rem;
 }
 
+/* Wall-sit finisher card under the moves */
+.finisher {
+  background: var(--surface);
+  border-radius: 1rem;
+  padding: 0.5rem 1rem 1rem;
+  margin-bottom: 0.6rem;
+  display: flow-root;
+}
+.finisher .switch-row { margin-bottom: 0.75rem; }
+.finisher .setup { float: right; width: 6.5rem; margin: 0 0 0.4rem 0.75rem; }
+
 /* Loop | Long band toggle */
 .band-toggle {
   display: inline-grid;
