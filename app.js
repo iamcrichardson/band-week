@@ -110,7 +110,7 @@ const FINISHER = {
     cue: "Back flat on the wall, feet about a foot out. Slide down until the last 30 seconds feel hard. Hold still and keep breathing.",
     q: "wall sit exercise form",
   },
-  holds: 4,     // how many holds
+  holds: 2,     // how many holds (the studies used 4; start with 2)
   hold: 120,    // seconds per hold
   rest: 90,     // seconds between holds
   ready: 30,    // seconds to get to the wall after the last band move
