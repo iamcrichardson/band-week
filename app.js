@@ -50,7 +50,7 @@ const ROUTINES = [
       },
       {
         name: "Elbow-tucked rotations", band: "Loop band", cue: "Elbows glued to your sides, bent 90°. Rotate forearms outward against the band.", q: "mini band external rotation elbows at side",
-        alt: { name: "Single-arm bicep curl", band: "Long band", sides: true, cue: "Stand on the band with one foot, hold it in the hand on that side, palm forward. Elbow pinned to your side, curl up, lower slowly.", q: "single arm resistance band bicep curl standing on band" },
+        alt: { name: "Double bicep curl", band: "Long band", cue: "Stand on the middle of the band with both feet, one side in each hand, palms forward. Elbows pinned to your sides, curl both arms up together, lower slowly.", q: "resistance band bicep curl both arms standing on band" },
       },
       {
         name: "Counter push-up", band: "Loop band", cue: "Hands on the kitchen counter, body in a straight line. Lower chest towards the edge, push away.", q: "incline push up kitchen counter beginner",
